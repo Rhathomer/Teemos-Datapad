@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure Datapad</title>
+
+  <style>
+    :root {
+      --background: #020608;
+      --panel: #07151a;
+      --panel-dark: #030b0e;
+      --line: #2e727e;
+      --line-dark: #214851;
+      --text: #b8dfdf;
+      --heading: #ddffff;
+      --muted: #668f94;
+      --accent: #e8a744;
+      --danger: #ff625c;
+      --success: #56dfa0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 80% 15%, #143039, transparent 28%),
+        radial-gradient(circle at 10% 90%, #15261d, transparent 25%),
+        var(--background);
+      font-family: "Courier New", monospace;
+      letter-spacing: 0.04em;
+    }
+
+    button {
+      color: inherit;
+      font: inherit;
+    }
+
+    .datapad {
+      width: min(1100px, 100%);
+      min-height: 720px;
+      margin: auto;
+      overflow: hidden;
+      position: relative;
+      border: 2px solid var(--line);
+      border-radius: 22px 7px 28px 10px;
+      background: rgba(3, 11, 14, 0.97);
+      box-shadow:
+        0 0 35px #000,
+        inset 0 0 40px rgba(51, 160, 175, 0.06);
+    }
+
+    .datapad::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0.17;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent 0,
+        transparent 3px,
+        rgba(255, 255, 255, 0.04) 4px
+      );
+    }
+
+    .topbar {
+      min-height: 90px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(90deg, #10272e, #061014 75%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .emblem {
+      width: 52px;
+      height: 52px;
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-weight: bold;
+      box-shadow: 0 0 14px rgba(232, 167, 68, 0.25);
+    }
+
+    .eyebrow {
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+    }
+
+    .topbar h1 {
+      margin: 4px 0 0;
+      color: var(--heading);
+      font-size: clamp(1.15rem, 4vw, 1.75rem);
+      text-transform: uppercase;
+    }
+
+    .status {
+      color: var(--success);
+      font-size: 0.78rem;
+      text-align: right;
+      line-height: 1.7;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 9px var(--success);
+    }
+
+    .layout {
+      min-height: 630px;
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      padding: 18px;
+      border-right: 1px solid var(--line);
+      background: rgba(7, 25, 30, 0.8);
+    }
+
+    .nav-button,
+    .list-button {
+      width: 100%;
+      padding: 14px 12px;
+      border: 1px solid #285866;
+      background: var(--panel);
+      cursor: pointer;
+      text-align: left;
+      text-transform: uppercase;
+      transition:
+        background 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease,
+        transform 140ms ease;
+    }
+
+    .nav-button {
+      margin-bottom: 10px;
+    }
+
+    .nav-button:hover,
+    .nav-button.active {
+      color: #101010;
+      border-color: var(--accent);
+      background: var(--accent);
+      transform: translateX(3px);
+    }
+
+    .system-panel {
+      margin-top: 30px;
+      padding: 13px;
+      border: 1px dashed #315d64;
+      color: var(--muted);
+      font-size: 0.7rem;
+      line-height: 1.8;
+      text-transform: uppercase;
+    }
+
+    .power-bar {
+      height: 7px;
+      margin-top: 9px;
+      background: #14292d;
+    }
+
+    .power-fill {
+      width: 83%;
+      height: 100%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    main {
+      min-width: 0;
+      padding: clamp(18px, 4vw, 34px);
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: block;
+      animation: reveal 180ms ease-out;
+    }
+
+    @keyframes reveal {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .screen-title {
+      margin: 0 0 22px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #29616b;
+      color: var(--accent);
+      font-size: 1.1rem;
+      text-transform: uppercase;
+    }
+
+    .content-grid {
+      display: grid;
+      grid-template-columns: 225px minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .item-list {
+      display: grid;
+      align-content: start;
+      gap: 10px;
+    }
+
+    .list-button:hover,
+    .list-button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: inset 4px 0 0 var(--accent);
+    }
+
+    .viewer {
+      min-height: 390px;
+      padding: 22px;
+      overflow-wrap: anywhere;
+      border: 1px solid #285966;
+      border-left: 4px solid var(--line);
+      background: linear-gradient(135deg, #0a1a1f, #050e12);
+    }
+
+    .viewer h2 {
+      margin: 0 0 10px;
+      color: var(--heading);
+      font-size: 1rem;
+      text-transform: uppercase;
+    }
+
+    .metadata {
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px dashed #315d64;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.8;
+    }
+
+    .manifest-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    .manifest-table th,
+    .manifest-table td {
+      padding: 12px 9px;
+      border-bottom: 1px solid var(--line-dark);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .manifest-table th {
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .corrupt {
+      color: var(--danger);
+      letter-spacing: 0.2em;
+      text-shadow: 2px 0 #67252c;
+    }
+
+    .empty-state {
+      min-height: 240px;
+      color: #52777b;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+
+    .message-body {
+      min-height: 255px;
+      padding: 20px;
+      border: 1px solid #285966;
+      color: #badbd9;
+      background: #020a0d;
+      line-height: 1.9;
+      white-space: pre-wrap;
+    }
+
+    .bounty-card {
+      padding: 20px;
+      border: 1px solid var(--danger);
+      background: linear-gradient(
+        135deg,
+        rgba(110, 22, 22, 0.2),
+        rgba(10, 8, 8, 0.9)
+      );
+    }
+
+    .bounty-heading {
+      margin-bottom: 18px;
+      color: var(--danger);
+      font-size: 1.2rem;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    .bounty-name {
+      margin-bottom: 14px;
+      color: #fff0dc;
+      font-size: 1.4rem;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .teemo-note {
+      margin-top: 22px;
+      padding: 15px;
+      border: 1px dashed var(--accent);
+      color: var(--accent);
+      background: rgba(232, 167, 68, 0.07);
+      transform: rotate(-1deg);
+    }
+
+    .footer-code {
+      position: absolute;
+      right: 16px;
+      bottom: 7px;
+      color: #24515a;
+      font-size: 0.62rem;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 0;
+      }
+
+      .datapad {
+        min-height: 100vh;
+        border: 0;
+        border-radius: 0;
+      }
+
+      .status {
+        display: none;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        padding: 10px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+      }
+
+      .nav-button {
+        flex: 0 0 auto;
+        width: auto;
+        margin: 0;
+        white-space: nowrap;
+      }
+
+      .system-panel {
+        display: none;
+      }
+
+      .content-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .manifest-table {
+        font-size: 0.74rem;
+      }
+
+      .manifest-table th,
+      .manifest-table td {
+        padding: 9px 6px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="datapad">
+    <header class="topbar">
+      <div class="brand">
+        <div class="emblem">DP</div>
+
+        <div>
+          <div class="eyebrow">Encrypted commercial records</div>
+          <h1>Secure Datapad</h1>
+        </div>
+      </div>
+
+      <div class="status">
+        <div>
+          <span class="status-dot"></span>
+          SYSTEM ONLINE
+        </div>
+
+        <div id="clock">LOCAL TIME --:--:--</div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="sidebar" aria-label="Datapad sections">
+        <button
+          class="nav-button active"
+          type="button"
+          data-screen="manifestScreen"
+        >
+          Transfer Manifest
+        </button>
+
+        <button
+          class="nav-button"
+          type="button"
+          data-screen="sentScreen"
+        >
+          Sent Messages
+        </button>
+
+        <button
+          class="nav-button"
+          type="button"
+          data-screen="inboxScreen"
+        >
+          Inbox
+        </button>
+
+        <div class="system-panel">
+          Network: Isolated<br>
+          Storage: 18.2 TB<br>
+          Power cell: 83%
+
+          <div class="power-bar">
+            <div class="power-fill"></div>
+          </div>
+        </div>
+      </nav>
+
+      <main>
+        <!-- TRANSFER MANIFEST -->
+        <section class="screen active" id="manifestScreen">
+          <h2 class="screen-title">Transfer Manifest</h2>
+
+          <div class="content-grid">
+            <div class="item-list">
+              <button
+                class="list-button manifest-button active"
+                type="button"
+                data-record="br"
+              >
+                BR Corp
+              </button>
+
+              <button
+                class="list-button manifest-button"
+                type="button"
+                data-record="source"
+              >
+                The Source of Life
+              </button>
+
+              <button
+                class="list-button manifest-button"
+                type="button"
+                data-record="orpaWex"
+              >
+                Orpa and Wex
+              </button>
+
+              <button
+                class="list-button manifest-button"
+                type="button"
+                data-record="angu"
+              >
+                Angu Dromb
+              </button>
+            </div>
+
+            <article class="viewer">
+              <div id="manifestViewer"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- SENT MESSAGES -->
+        <section class="screen" id="sentScreen">
+          <h2 class="screen-title">Sent Messages</h2>
+
+          <div class="content-grid">
+            <div class="item-list">
+              <button
+                class="list-button sent-button active"
+                type="button"
+                data-message="jabba"
+              >
+                Jabba
+              </button>
+
+              <button
+                class="list-button sent-button"
+                type="button"
+                data-message="trex"
+              >
+                Trex
+              </button>
+
+              <button
+                class="list-button sent-button"
+                type="button"
+                data-message="source"
+              >
+                The Source of Life
+              </button>
+
+              <button
+                class="list-button sent-button"
+                type="button"
+                data-message="duke"
+              >
+                Duke Dimmock
+              </button>
+            </div>
+
+            <article class="viewer">
+              <div id="sentViewer"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- INBOX -->
+        <section class="screen" id="inboxScreen">
+          <h2 class="screen-title">Inbox</h2>
+
+          <div class="content-grid">
+            <div class="item-list">
+              <button
+                class="list-button inbox-button active"
+                type="button"
+                data-message="sourceReply"
+              >
+                The Source of Life
+              </button>
+
+              <button
+                class="list-button inbox-button"
+                type="button"
+                data-message="bounty"
+              >
+                Bounty Board
+              </button>
+            </div>
+
+            <article class="viewer">
+              <div id="inboxViewer"></div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="footer-code">
+      COMMERCIAL RECORDS UNIT // LOCAL ARCHIVE
+    </div>
+  </div>
+
+  <script>
+    /*
+      EDITABLE CONTENT
+
+      Change the text inside these objects to customize the datapad.
+      Be careful not to remove commas, quotation marks, or braces.
+    */
+
+    const manifestRecords = {
+      br: {
+        title: "BR Corp",
+        reference: "TRANSFER FILE BR-001",
+        status: "EMPTY",
+        empty: true,
+        rows: []
+      },
+
+      source: {
+        title: "The Source of Life",
+        reference: "TRANSFER FILE SOL-001",
+        status: "REGISTERED",
+        empty: false,
+        rows: [
+          {
+            entry: "01",
+            description: "Kiara'Dona'Shikki",
+            details: "Trade / Purchase Record"
+          },
+          {
+            entry: "02",
+            description: "Aldra Solstanni",
+            details: "Trade / Purchase Record"
+          },
+          {
+            entry: "03",
+            description: "Nivins McTwister",
+            details: "Trade / Purchase Record"
+          },
+          {
+            entry: "04",
+            description: "####",
+            details: "CORRUPTED DATA",
+            corrupt: true
+          }
+        ]
+      },
+
+      orpaWex: {
+        title: "Orpa and Wex",
+        reference: "TRANSFER FILE OW-774",
+        status: "REGISTERED",
+        empty: false,
+        rows: [
+          {
+            entry: "01",
+            description: "Shipment transfer",
+            details: "Point of origin: Geonosis"
+          }
+        ]
+      },
+
+      angu: {
+        title: "Angu Dromb",
+        reference: "TRANSFER FILE AD-309",
+        status: "REGISTERED",
+        empty: false,
+        rows: [
+          {
+            entry: "01",
+            description: "Ryl Spice",
+            details: "Registered trade"
+          }
+        ]
+      }
+    };
+
+    const sentMessages = {
+      jabba: {
+        recipient: "Jabba",
+        body:
+          "Mighty Lord Jabba, I am pleased to inform you that your courier received my tribute. You have been kind to me, and I hope to continue doing business with you. Next month when you come to collect, I will have great things in store for you!"
+      },
+
+      trex: {
+        recipient: "Trex",
+        body:
+          "Subjects; Aldra Solstanni, Nivins McTwister.\n\nLocation; Teth, B'omarr Monastery.\n\nSpatial coordinates; TETH-7 / 41.772 / -19.084 / VECTOR KAPPA-3.\n\nPayment for Transfer; 2,000 credits"
+      },
+
+      source: {
+        recipient: "The Source of Life",
+        body: ""
+      },
+
+      duke: {
+        recipient: "Duke Dimmock",
+        body:
+          "I hope I will not regret doing business with you."
+      }
+    };
+
+    const inboxMessages = {
+      sourceReply: {
+        sender: "The Source of Life",
+        type: "message",
+        body:
+          "Thank you for your patronage. Additionally, we have considered your request for the re-purchase and subsequent repossession of viable test subjects. I accept, and the two subjects will be returned to you shortly, within the next 3 weeks. Please let us know if they are defective, and we will be sure to send a technician to your aid."
+      },
+
+      bounty: {
+        sender: "Bounty Board",
+        type: "bounty",
+        target: "Trex",
+        issuer: "The Mask of Momin",
+        directive: "The Tradoshan Slaver \"Trex\" has been marked for theft of private property. His last known whereabouts are Trellik Hive, Geonosis, and Mos Shuuta, Tatooine. Last known contact is Duke Piddock. Wanted dead or alive.",
+        note:
+          "I've sent them both now. I'll have to have Thweek find the the Krayt Fang... Unless they return home on their own."
+      }
+    };
+
+    /*
+      DISPLAY CODE
+
+      The code below controls the buttons and page contents.
+    */
+
+    const manifestViewer = document.getElementById("manifestViewer");
+    const sentViewer = document.getElementById("sentViewer");
+    const inboxViewer = document.getElementById("inboxViewer");
+
+    function setActiveButton(selector, activeButton) {
+      document.querySelectorAll(selector).forEach(function (button) {
+        button.classList.remove("active");
+      });
+
+      activeButton.classList.add("active");
+    }
+
+    function escapeHTML(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function renderManifest(recordName) {
+      const record = manifestRecords[recordName];
+
+      if (!record) {
+        manifestViewer.innerHTML =
+          '<div class="empty-state">FILE NOT FOUND</div>';
+        return;
+      }
+
+      if (record.empty) {
+        manifestViewer.innerHTML = `
+          <h2>${escapeHTML(record.title)}</h2>
+
+          <div class="metadata">
+            FILE: ${escapeHTML(record.reference)}<br>
+            STATUS: ${escapeHTML(record.status)}
+          </div>
+
+          <div class="empty-state">
+            NO TRANSFER DATA FOUND
+          </div>
+        `;
+
+        return;
+      }
+
+      const tableRows = record.rows
+        .map(function (row) {
+          const corruptClass = row.corrupt ? "corrupt" : "";
+
+          return `
+            <tr>
+              <td>${escapeHTML(row.entry)}</td>
+
+              <td class="${corruptClass}">
+                ${escapeHTML(row.description)}
+              </td>
+
+              <td class="${corruptClass}">
+                ${escapeHTML(row.details)}
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      manifestViewer.innerHTML = `
+        <h2>${escapeHTML(record.title)}</h2>
+
+        <div class="metadata">
+          FILE: ${escapeHTML(record.reference)}<br>
+          STATUS: ${escapeHTML(record.status)}
+        </div>
+
+        <table class="manifest-table">
+          <thead>
+            <tr>
+              <th>Entry</th>
+              <th>Trade or purchase</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${tableRows}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderSentMessage(messageName) {
+      const message = sentMessages[messageName];
+
+      if (!message) {
+        sentViewer.innerHTML =
+          '<div class="empty-state">MESSAGE NOT FOUND</div>';
+        return;
+      }
+
+      const hasMessage = message.body.trim().length > 0;
+      const messageBody = hasMessage
+        ? escapeHTML(message.body)
+        : "NO MESSAGE DATA FOUND";
+
+      sentViewer.innerHTML = `
+        <h2>Recipient: ${escapeHTML(message.recipient)}</h2>
+
+        <div class="metadata">
+          FOLDER: SENT MESSAGES<br>
+          STATUS: ${hasMessage ? "ARCHIVED" : "EMPTY"}
+        </div>
+
+        <div class="message-body">${messageBody}</div>
+      `;
+    }
+
+    function renderInboxMessage(messageName) {
+      const message = inboxMessages[messageName];
+
+      if (!message) {
+        inboxViewer.innerHTML =
+          '<div class="empty-state">MESSAGE NOT FOUND</div>';
+        return;
+      }
+
+      if (message.type === "bounty") {
+        inboxViewer.innerHTML = `
+          <div class="bounty-card">
+            <div class="bounty-heading">
+              Incoming Bounty Notice
+            </div>
+
+            <div class="bounty-name">
+              ${escapeHTML(message.target)}
+            </div>
+
+            <div class="metadata">
+              ISSUED COURTESY OF:
+              ${escapeHTML(message.issuer)}<br>
+
+              DELIVERY CONDITION:
+              ALIVE
+            </div>
+
+            <div class="message-body">
+              ${escapeHTML(message.directive)}
+            </div>
+
+            <div class="teemo-note">
+              NOTE:<br><br>
+              ${escapeHTML(message.note)}
+            </div>
+          </div>
+        `;
+
+        return;
+      }
+
+      inboxViewer.innerHTML = `
+        <h2>Sender: ${escapeHTML(message.sender)}</h2>
+
+        <div class="metadata">
+          FOLDER: INBOX<br>
+          STATUS: RECEIVED
+        </div>
+
+        <div class="message-body">
+          ${escapeHTML(message.body)}
+        </div>
+      `;
+    }
+
+    document.querySelectorAll(".nav-button").forEach(function (button) {
+      button.addEventListener("click", function () {
+        setActiveButton(".nav-button", button);
+
+        document.querySelectorAll(".screen").forEach(function (screen) {
+          screen.classList.remove("active");
+        });
+
+        const selectedScreen = document.getElementById(
+          button.dataset.screen
+        );
+
+        if (selectedScreen) {
+          selectedScreen.classList.add("active");
+        }
+      });
+    });
+
+    document
+      .querySelectorAll(".manifest-button")
+      .forEach(function (button) {
+        button.addEventListener("click", function () {
+          setActiveButton(".manifest-button", button);
+          renderManifest(button.dataset.record);
+        });
+      });
+
+    document
+      .querySelectorAll(".sent-button")
+      .forEach(function (button) {
+        button.addEventListener("click", function () {
+          setActiveButton(".sent-button", button);
+          renderSentMessage(button.dataset.message);
+        });
+      });
+
+    document
+      .querySelectorAll(".inbox-button")
+      .forEach(function (button) {
+        button.addEventListener("click", function () {
+          setActiveButton(".inbox-button", button);
+          renderInboxMessage(button.dataset.message);
+        });
+      });
+
+    function updateClock() {
+      const clock = document.getElementById("clock");
+
+      if (!clock) {
+        return;
+      }
+
+      clock.textContent =
+        "LOCAL TIME " +
+        new Date().toLocaleTimeString([], {
+          hour12: false
+        });
+    }
+
+    renderManifest("br");
+    renderSentMessage("jabba");
+    renderInboxMessage("sourceReply");
+
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
